@@ -9,6 +9,7 @@ import { useAuth } from "./AuthContext";
 import { supabase } from "../services/supabase";
 
 const ActivityContext = createContext(null);
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
 export function ActivityProvider({ children }) {
   const { user } = useAuth();
@@ -133,7 +134,10 @@ export function ActivityProvider({ children }) {
     }
 
     const favorite = favorites.find((item) => item.id === favoriteId);
-    if (!favorite) return { error: new Error("Favorite not found.") };
+
+    if (!favorite) {
+      return { error: new Error("Favorite not found.") };
+    }
 
     const { error } = await supabase
       .from("user_favorites")
@@ -157,7 +161,10 @@ export function ActivityProvider({ children }) {
 
   async function createConversation(title = "New conversation") {
     if (!user?.id) {
-      return { data: null, error: new Error("You must be signed in to chat.") };
+      return {
+        data: null,
+        error: new Error("You must be signed in to chat."),
+      };
     }
 
     const { data, error } = await supabase
@@ -214,10 +221,88 @@ export function ActivityProvider({ children }) {
     return { data, error: updateError };
   }
 
+  // Calls the Express endpoint, which creates/saves the chat messages.
+  async function sendChatMessage({
+    message,
+    conversationId = null,
+    artworkId = null,
+  }) {
+    if (!user?.id) {
+      return {
+        data: null,
+        error: new Error("You must be signed in to chat."),
+      };
+    }
+
+    if (!message?.trim()) {
+      return {
+        data: null,
+        error: new Error("Enter a message."),
+      };
+    }
+
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError || !session?.access_token) {
+      return {
+        data: null,
+        error:
+          sessionError ||
+          new Error("Your session has expired. Please sign in again."),
+      };
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/api/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          message: message.trim(),
+          conversationId,
+          artworkId,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        return {
+          data: null,
+          error: new Error(data.error || "The chat request failed."),
+        };
+      }
+
+      await loadHistory();
+
+      return { data, error: null };
+    } catch {
+      return {
+        data: null,
+        error: new Error("Could not connect to the ArtMind server."),
+      };
+    }
+  }
+
   const getConversationMessages = useCallback(
     async (conversationId) => {
+      if (!conversationId || conversationId === "undefined") {
+        return {
+          data: [],
+          error: new Error("Conversation ID is missing from the URL."),
+        };
+      }
+
       if (!user?.id) {
-        return { data: [], error: new Error("You must be signed in.") };
+        return {
+          data: [],
+          error: new Error("You must be signed in."),
+        };
       }
 
       return supabase
@@ -244,6 +329,7 @@ export function ActivityProvider({ children }) {
         removeFavorite,
         createConversation,
         saveMessage,
+        sendChatMessage,
         getConversationMessages,
       }}
     >

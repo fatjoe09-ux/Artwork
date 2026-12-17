@@ -1,7 +1,11 @@
 import { Sparkles } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import Chatbot from "../../components/chatbot/Chatbot";
 
 export default function ChatPage() {
+  const { state } = useLocation();
+  const artworkId = state?.artworkId ?? null;
+
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <header className="flex items-center gap-3">
@@ -14,12 +18,12 @@ export default function ChatPage() {
             Art assistant
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Ask about artworks, artists, styles, and techniques.
+            Ask about artworks, artists, colors, and styles in the collection.
           </p>
         </div>
       </header>
 
-      <Chatbot />
+      <Chatbot artworkId={artworkId} />
     </section>
   );
 }

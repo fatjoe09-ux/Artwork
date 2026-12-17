@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Bot, Palette, RotateCcw, Sparkles } from "lucide-react";
+import { useActivity } from "../../context/ActivityContext";
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
 
@@ -14,42 +15,53 @@ const welcomeMessage = {
   content: "Hello! I can help you explore artworks, artists, styles, and techniques.",
 };
 
-export default function Chatbot() {
+export default function Chatbot({ artworkId = null }) {
+  const { sendChatMessage } = useActivity();
+
   const [messages, setMessages] = useState([welcomeMessage]);
+  const [conversationId, setConversationId] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  async function getReply(text) {
-    // Replace this placeholder with your server-side assistant request.
-    return `I can help you explore “${text}” once the ArtMind assistant service is connected.`;
-  }
-
   async function sendMessage(text) {
-    const userMessage = { role: "user", content: text };
+    const trimmedText = text?.trim();
 
-    setMessages((current) => [...current, userMessage]);
+    if (!trimmedText || loading) return;
+
+    setMessages((current) => [
+      ...current,
+      { role: "user", content: trimmedText },
+    ]);
     setLoading(true);
 
-    try {
-      const reply = await getReply(text);
-      setMessages((current) => [
-        ...current,
-        { role: "assistant", content: reply },
-      ]);
-    } catch {
+    const { data, error } = await sendChatMessage({
+      message: trimmedText,
+      conversationId,
+      artworkId,
+    });
+
+    if (error) {
       setMessages((current) => [
         ...current,
         {
           role: "assistant",
-          content: "I couldn’t get a response just now. Please try again.",
+          content: error.message || "I couldn’t get a response just now. Please try again.",
         },
       ]);
-    } finally {
       setLoading(false);
+      return;
     }
+
+    setConversationId(data.conversationId);
+    setMessages((current) => [
+      ...current,
+      { role: "assistant", content: data.reply },
+    ]);
+    setLoading(false);
   }
 
   function clearChat() {
     setMessages([welcomeMessage]);
+    setConversationId(null);
   }
 
   return (
@@ -59,8 +71,11 @@ export default function Chatbot() {
           <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#003B73] text-white">
             <Sparkles size={20} aria-hidden="true" />
           </div>
+
           <div>
-            <h2 className="font-semibold text-slate-900">ArtMind Assistant</h2>
+            <h2 className="font-semibold text-slate-900">
+              ArtMind Assistant
+            </h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               Ready to explore art with you
@@ -73,7 +88,7 @@ export default function Chatbot() {
           onClick={clearChat}
           disabled={loading || messages.length === 1}
           className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-500 transition hover:bg-slate-100 hover:text-[#003B73] disabled:cursor-not-allowed disabled:opacity-40"
-          aria-label="Clear conversation"
+          aria-label="Start a new conversation"
         >
           <RotateCcw size={16} aria-hidden="true" />
           <span className="hidden sm:inline">New chat</span>
@@ -89,11 +104,14 @@ export default function Chatbot() {
             <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-[#003B73]">
               <Palette size={25} aria-hidden="true" />
             </div>
+
             <h3 className="text-lg font-semibold text-slate-900">
               What would you like to discover?
             </h3>
+
             <p className="mt-2 text-sm leading-6 text-slate-500">
-              Ask about an artwork, artist, color palette, or painting style.
+              Ask about an artwork, artist, color palette, or painting style in
+              the collection.
             </p>
 
             <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -113,7 +131,10 @@ export default function Chatbot() {
         )}
 
         {messages.map((message, index) => (
-          <ChatMessage key={`${message.role}-${index}`} message={message} />
+          <ChatMessage
+            key={`${message.role}-${index}`}
+            message={message}
+          />
         ))}
 
         {loading && (
@@ -121,6 +142,7 @@ export default function Chatbot() {
             <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-100 text-[#003B73]">
               <Bot size={16} aria-hidden="true" />
             </div>
+
             <div className="rounded-2xl rounded-tl-md bg-white px-4 py-3 text-sm text-slate-500 shadow-sm">
               Thinking about it...
             </div>

@@ -214,14 +214,15 @@ export default function ArtworkPage() {
                   : "Save artwork"}
             </button>
 
-            <Link
-              to="/chat"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#003B73] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#0B2F5C]"
-            >
-              <Sparkles size={17} aria-hidden="true" />
-              Ask the art assistant
-              <MessageCircle size={16} aria-hidden="true" />
-            </Link>
+           <Link
+                to="/chat"
+                state={{ artworkId: artwork.id }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#003B73] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#0B2F5C]"
+              >
+                <Sparkles size={17} aria-hidden="true" />
+                Ask the art assistant
+                <MessageCircle size={16} aria-hidden="true" />
+              </Link>
           </div>
 
           {error && (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, MessageCircle } from "lucide-react";
 import { useActivity } from "../../context/ActivityContext";
 import ChatMessage from "../../components/chatbot/ChatMessage";
 
@@ -8,7 +9,7 @@ export default function ConversationPage() {
   const { conversations, getConversationMessages } = useActivity();
 
   const [messages, setMessages] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingMessages, setLoadingMessages] = useState(true);
   const [error, setError] = useState("");
 
   const conversation = conversations.find(
@@ -16,30 +17,44 @@ export default function ConversationPage() {
   );
 
   useEffect(() => {
-    let active = true;
+    let cancelled = false;
 
     async function loadMessages() {
-      setLoading(true);
-      setError("");
-
-      const { data, error } = await getConversationMessages(conversationId);
-
-      if (!active) return;
-
-      if (error) {
-        setError(error.message);
+      if (!conversationId || conversationId === "undefined") {
         setMessages([]);
-      } else {
-        setMessages(data ?? []);
+        setError("Conversation ID is missing from the URL.");
+        setLoadingMessages(false);
+        return;
       }
 
-      setLoading(false);
+      setLoadingMessages(true);
+      setError("");
+
+      try {
+        const result = await getConversationMessages(conversationId);
+
+        if (cancelled) return;
+
+        if (result.error) {
+          setMessages([]);
+          setError(result.error.message || "Could not load this conversation.");
+        } else {
+          setMessages(result.data ?? []);
+        }
+      } catch {
+        if (cancelled) return;
+
+        setMessages([]);
+        setError("Could not load this conversation. Please try again.");
+      } finally {
+        if (!cancelled) setLoadingMessages(false);
+      }
     }
 
     loadMessages();
 
     return () => {
-      active = false;
+      cancelled = true;
     };
   }, [conversationId, getConversationMessages]);
 
@@ -47,36 +62,46 @@ export default function ConversationPage() {
     <section className="mx-auto w-full max-w-4xl">
       <Link
         to="/conversations"
-        className="text-sm font-medium text-[#003B73] hover:underline"
+        className="inline-flex items-center gap-2 text-sm font-medium text-[#003B73] hover:underline"
       >
-        ← Back to chat history
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to chat history
       </Link>
 
-      <h1 className="mb-6 mt-4 text-2xl font-bold text-slate-900">
-        {conversation?.title || "Art assistant conversation"}
-      </h1>
-
-      {loading ? (
-        <p className="text-sm text-slate-500">Loading messages...</p>
-      ) : error ? (
-        <p role="alert" className="text-sm text-red-600">{error}</p>
-      ) : messages.length === 0 ? (
-        <p className="text-sm text-slate-500">This conversation has no messages.</p>
-      ) : (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
-          {messages.map((message) => (
-            <div key={message.id}>
-              <ChatMessage message={message} />
-              <p className="mt-1 text-right text-xs text-slate-400">
-                {new Intl.DateTimeFormat(undefined, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }).format(new Date(message.created_at))}
-              </p>
-            </div>
-          ))}
+      <header className="mb-6 mt-5 flex items-center gap-3">
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#003B73]">
+          <MessageCircle size={19} aria-hidden="true" />
         </div>
-      )}
+
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-bold text-slate-900">
+            {conversation?.title || "Art assistant conversation"}
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Saved messages with the ArtMind assistant
+          </p>
+        </div>
+      </header>
+
+      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+        {loadingMessages ? (
+          <p className="py-8 text-center text-sm text-slate-500">
+            Loading messages...
+          </p>
+        ) : error ? (
+          <p role="alert" className="py-8 text-center text-sm text-red-600">
+            {error}
+          </p>
+        ) : messages.length === 0 ? (
+          <p className="py-8 text-center text-sm text-slate-500">
+            This conversation has no messages yet.
+          </p>
+        ) : (
+          messages.map((message) => (
+            <ChatMessage key={message.id} message={message} />
+          ))
+        )}
+      </div>
     </section>
   );
 }
